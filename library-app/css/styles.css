@@ -1,0 +1,176 @@
+/* ---------- Fonts: Plus Jakarta Sans (Google Fonts, OFL) ---------- */
+@font-face { font-family: 'Jakarta'; font-weight: 400; src: url('../fonts/plus-jakarta-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jakarta'; font-weight: 500; src: url('../fonts/plus-jakarta-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jakarta'; font-weight: 600; src: url('../fonts/plus-jakarta-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jakarta'; font-weight: 700; src: url('../fonts/plus-jakarta-sans-latin-700-normal.woff2') format('woff2'); }
+
+/* ---------- Design tokens (report Section 2) ---------- */
+:root {
+  --primary: #1F3A93; --pressed: #162B6E; --tint: #E6ECFA;
+  --paper: #F7F6F2; --surface: #FFFFFF;
+  --text: #1B1F2A; --text-2: #555E6E; --border: #8B93A1; --line: #E4E7EC;
+  --free: #146C3F; --free-tint: #E3F4EA;
+  --taken: #E4E7EC; --taken-text: #3D4452;
+  --warn: #8A4B00; --warn-tint: #FFF4DB;
+  --error: #B3261E; --error-tint: #FDECEA;
+  --focus: #3D6BE0;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+body { font: 400 16px/24px 'Jakarta', system-ui, sans-serif; color: var(--text); background: #D9DCE3;
+  display: flex; justify-content: center; align-items: flex-start; gap: 24px; min-height: 100vh; padding: 16px; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.icon { flex: none; vertical-align: middle; }
+
+/* ---------- Frame ---------- */
+#phone { position: relative; width: 412px; height: 917px; max-height: calc(100vh - 32px);
+  background: var(--paper); display: flex; flex-direction: column; overflow: hidden; }
+#screen { flex: 1; overflow-y: auto; padding: 32px 16px 24px; display: flex; flex-direction: column; gap: 16px; }
+#screen > * { flex-shrink: 0; }
+
+/* ---------- Type ---------- */
+header { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+h1 { font: 700 24px/32px 'Jakarta'; }
+h2 { font: 600 20px/28px 'Jakarta'; }
+h3 { font: 600 18px/24px 'Jakarta'; }
+.caption { font: 500 14px/20px 'Jakarta'; color: var(--text-2); }
+.muted { color: var(--text-2); }
+.center { text-align: center; }
+.back { width: 48px; height: 48px; margin-left: -12px; display: grid; place-items: center; border-radius: 24px; }
+
+/* ---------- Buttons ---------- */
+.btn { display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; min-height: 48px;
+  padding: 12px 16px; border-radius: 10px; font: 600 16px/24px 'Jakarta'; }
+.primary { background: var(--primary); color: #fff; }
+.primary:active { background: var(--pressed); }
+.secondary { background: var(--tint); color: var(--primary); }
+.secondary:active { box-shadow: inset 0 0 0 1px var(--primary); }
+.text { color: var(--primary); }
+.danger-text { color: var(--error); }
+.danger { background: var(--error); color: #fff; }
+.btn:disabled:not(.loading) { background: var(--tint); color: var(--border); }
+.text:disabled:not(.loading) { background: none; }
+.bottom { margin-top: auto; }
+.spinner { width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Cards ---------- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; text-align: left; width: 100%; }
+.plain { padding: 0 16px; }
+.row { display: flex; align-items: center; gap: 16px; }
+.circle { width: 48px; height: 48px; border-radius: 50%; background: var(--tint); color: var(--primary); display: grid; place-items: center; flex: none; }
+button.card:active { background: var(--tint); }
+.cover { width: 64px; height: 92px; border-radius: 4px; background: var(--primary); color: #fff; padding: 8px; flex: none; font: 500 16px/20px 'Jakarta'; }
+.cover.large { width: 96px; height: 136px; font-size: 14px; line-height: 20px; overflow: hidden; }
+.book { display: flex; gap: 16px; align-items: center; padding: 12px; }
+.book span, .grow { display: block; flex: 1; min-width: 0; }
+.book .cover { display: block; flex: none; }
+.ok { color: var(--free); } .wait { color: var(--warn); }
+
+/* ---------- Home ---------- */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { padding: 12px; }
+.stat b { display: block; font: 700 24px/32px 'Jakarta'; color: var(--free); }
+.stat.zero b { color: var(--taken-text); }
+
+/* ---------- Floor map ---------- */
+.segment { display: flex; background: var(--taken); border-radius: 10px; padding: 4px; }
+.segment button { flex: 1; min-height: 48px; border-radius: 8px; font-weight: 600; color: var(--text-2); }
+.segment button[aria-pressed="true"] { background: #fff; color: var(--primary); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 48px; padding: 0 16px; border-radius: 24px; border: 1px solid var(--border); background: var(--surface); font: 500 14px/20px 'Jakarta'; }
+.chip[aria-pressed="true"] { background: var(--tint); border-color: var(--primary); color: var(--primary); }
+.map { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tile { min-height: 68px; border-radius: 8px; border: 2px solid transparent; padding: 8px 12px; text-align: left; font: 600 18px/22px 'Jakarta'; }
+.tile small { display: block; font: 500 14px/18px 'Jakarta'; }
+.tile.free { background: var(--free-tint); border-color: var(--free); color: var(--free); }
+.tile.taken { background: var(--taken); color: var(--taken-text); }
+.tile.selected { background: var(--primary); border-color: var(--focus); color: #fff; }
+.tile.open { border: 2px dashed var(--border); color: var(--text-2); text-align: center; padding: 8px 2px; font-size: 16px; }
+
+/* ---------- Time slots ---------- */
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 8px; }
+.slot { min-height: 48px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); display: flex; justify-content: center; align-items: center; gap: 8px; }
+.slot:disabled { background: var(--taken); border-color: var(--taken); color: var(--taken-text); }
+.slot[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* ---------- Messages and states ---------- */
+.banner { display: flex; gap: 12px; align-items: center; padding: 16px; border-radius: 10px; font: 500 14px/20px 'Jakarta'; }
+.banner.error { background: var(--error-tint); color: var(--error); }
+.banner.warn { background: var(--warn-tint); color: var(--warn); }
+.badge { display: inline-flex; gap: 8px; align-items: center; align-self: flex-start; padding: 6px 14px; border-radius: 20px; font: 500 14px/20px 'Jakarta'; }
+.badge.ok { background: var(--free-tint); } .badge.wait { background: var(--warn-tint); }
+.state { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding-top: 8px; }
+.state .btn { margin-top: 4px; }
+.big { width: 96px; height: 96px; border-radius: 50%; background: var(--tint); display: grid; place-items: center; color: var(--text-2); align-self: center; flex: none; }
+.big.ok { color: var(--free); }
+.loader { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 0; color: var(--text-2); }
+.loader .spinner { width: 32px; height: 32px; color: var(--primary); }
+
+/* ---------- Book details ---------- */
+.related { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.related button { min-height: 88px; background: var(--tint); color: var(--primary); border-radius: 8px; padding: 8px 10px; text-align: left; font: 500 14px/20px 'Jakarta'; display: flex; align-items: flex-start; }
+.star { color: var(--warn); }
+
+/* ---------- Forms ---------- */
+.field { display: flex; flex-direction: column; gap: 4px; font: 500 14px/20px 'Jakarta'; }
+.box { position: relative; display: flex; }
+.field input, .field textarea, .search input { width: 100%; min-height: 48px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 12px 48px; text-align: center; font: 400 16px/24px 'Jakarta'; }
+.field textarea { min-height: 112px; padding: 12px; text-align: left; resize: none; }
+.field input:focus, .field textarea:focus, .search input:focus { border: 2px solid var(--focus); outline: 0; }
+.field.invalid input, .field.invalid textarea { border: 2px solid var(--error); }
+.eye { position: absolute; right: 0; top: 0; width: 48px; height: 48px; display: grid; place-items: center; color: var(--text-2); }
+.message { color: var(--error); display: flex; gap: 6px; align-items: flex-start; }
+.search { position: relative; color: var(--text-2); }
+.search .icon { position: absolute; left: 16px; top: 14px; }
+.search input { border-radius: 28px; text-align: left; padding-right: 16px; color: var(--text); }
+.switch-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 0; cursor: pointer; }
+.switch { width: 48px; height: 28px; border-radius: 14px; background: var(--border); position: relative; flex: none; }
+.switch::after { content: ''; position: absolute; width: 22px; height: 22px; top: 3px; left: 3px; border-radius: 50%; background: #fff; transition: left .15s; }
+[aria-checked="true"] .switch { background: var(--primary); }
+[aria-checked="true"] .switch::after { left: 23px; }
+
+/* ---------- Tab bar, toast, dialog ---------- */
+#tabs { display: flex; background: var(--surface); border-top: 1px solid var(--line); min-height: 64px; flex: none; }
+#tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; font: 600 12px/16px 'Jakarta'; color: var(--text-2); }
+#tabs .pill { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
+#tabs [aria-current] { color: var(--primary); }
+#tabs [aria-current] .pill { background: var(--tint); }
+#toast { position: absolute; left: 16px; right: 16px; bottom: 88px; background: var(--text); color: #fff; border-radius: 10px; padding: 4px 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 52px; }
+#toast button { color: #fff; font-weight: 600; min-width: 48px; min-height: 48px; }
+#dialog { position: absolute; inset: 0; background: rgba(27,31,42,.6); display: grid; place-items: center; padding: 8px; }
+.modal { background: var(--surface); border-radius: 16px; padding: 24px; width: 100%; display: flex; flex-direction: column; gap: 16px; }
+.actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+
+/* ---------- Demo panel ---------- */
+#demo { background: #fff; border-radius: 10px; padding: 8px 12px; font: 500 14px/20px system-ui; max-width: 280px; }
+#demo summary { cursor: pointer; padding: 6px 0; }
+#demo label { display: flex; gap: 8px; padding: 6px 0; }
+#demo button { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-top: 8px; }
+
+/* On a real phone the app fills the screen */
+@media (max-width: 600px) {
+  body { display: block; padding: 0; }
+  #phone { width: 100%; height: 100vh; height: 100dvh; max-height: none; }
+  #demo { position: fixed; top: 4px; right: 4px; opacity: .85; padding: 0 8px; font-size: 12px; }
+}
+
+/* ---------- App-wide states ---------- */
+.banner.offline { background: var(--taken-text); color: #fff; }
+.banner.offline span { flex: 1; }
+.banner.offline button { color: #fff; font-weight: 600; min-height: 48px; padding: 0 4px; }
+.onboard { background: var(--surface); margin: -32px -16px -24px; padding: 28px 16px 48px; flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; }
+.onboard .skip { align-self: flex-end; width: auto; }
+.onboard .art { margin-top: 140px; width: 160px; height: 160px; border-radius: 50%; background: var(--tint); color: var(--primary); display: grid; place-items: center; flex: none; }
+.dots { display: flex; gap: 8px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.dots i.on { background: var(--primary); }
+.modal .circle { width: 64px; height: 64px; }
+.stars { display: flex; justify-content: center; }
+.stars button { width: 48px; height: 48px; color: var(--border); display: grid; place-items: center; }
+.stars button.on { color: var(--warn); }
