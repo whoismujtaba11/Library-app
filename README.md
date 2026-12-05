@@ -3,7 +3,9 @@
 Front end for CS3014 (Applied Human Computer Science), Phase 4. Plain HTML, CSS and JavaScript. There is no back end: all data is mock data saved in the browser.
 
 ## Run it
-No installation or build step.
+Open the WEBAPP on your browser.
+Add the browser as a home app icon.
+Done.
 
 1. Download or clone this repository.
 2. Open `index.html` in Chrome, Edge or Firefox.
@@ -43,9 +45,9 @@ The "Demo controls" box (beside the phone, or top right on a small screen) is no
 ## Who built what
 | Member | Work |
 |---|---|
-| Sania | Application (Section 7), requirements coverage and usability targets (Section 8) |
-| Areeba | TODO |
-| TODO third member | TODO |
+| Sania | Design |
+| Areeba | Overall reports |
+| Mujtaba | Application (Section 7), requirements coverage and usability targets (Section 8) |
 
 ## AI use
 The code was written with Claude (Anthropic), an AI coding tool. See Section 1 of the report.
