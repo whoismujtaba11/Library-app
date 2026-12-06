@@ -3,19 +3,12 @@
    the URL hash (#/books) decides which screen is shown. */
 
 // ---------------------------------------------------------------- State
-// With a database (js/config.js filled in) the server owns the data and this
-// browser keeps only the session token and a copy for offline viewing.
-const STORE = DB_ON ? 'library-app-db-v1' : 'library-app-v1';
+const STORE = 'library-app-v1';
 let state = load();
 
-function emptyState() {
-  return { loggedIn: false, token: null, onboarded: false, catalog: null, past: 0, myRatings: {}, syncedAt: '',
-    reservations: [], loans: [], waitlist: [], settings: { waitlist: true, due: true } };
-}
 function load() {
-  const fresh = DB_ON ? emptyState : startingState;
-  try { return JSON.parse(localStorage.getItem(STORE)) || fresh(); }
-  catch (e) { return fresh(); }
+  try { return JSON.parse(localStorage.getItem(STORE)) || startingState(); }
+  catch (e) { return startingState(); }
 }
 function save() {
   try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* private window */ }
@@ -25,83 +18,13 @@ function save() {
 const demo = { offline: false, serverError: false, expired: false, denied: false, netError: false, allTaken: false, slotTaken: false, emptyLists: false };
 const defaultUi = () => ({ view: 'map', floor: 1, day: 'Today', time: '10:00', power: true,
   selected: null, slot: null, slotError: '', quickError: '', quickSkip: [], busy: false,
-  query: '', category: 'All', name: '', signupError: '', reporting: false, reportSent: false, loginError: {}, email: '', password: '', show: false, after: null, slide: 0, askedNotify: false });
+  query: '', category: 'All', reporting: false, reportSent: false, loginError: {}, email: '', password: '', show: false, after: null, slide: 0, askedNotify: false });
 let ui = defaultUi();
 
 const screenEl = document.getElementById('screen');
 const tabsEl = document.getElementById('tabs');
 const toastEl = document.getElementById('toast');
 const dialogEl = document.getElementById('dialog');
-
-// ---------------------------------------------------------------- Database
-let dbDown = false;       // the last request to the database failed
-let refreshCount = 0;     // lets us ignore answers that arrive out of order
-
-// Replace the mock spaces, books and user with what the database says
-function useCatalog(catalog) {
-  SPACES.splice(0, SPACES.length, ...catalog.spaces);
-  BOOKS.splice(0, BOOKS.length, ...catalog.books);
-  Object.assign(USER, catalog.user || { name: '', email: '' });
-}
-if (DB_ON) useCatalog(state.catalog || { spaces: [], books: [] });
-
-function forgetUser() {
-  Object.assign(state, { token: null, loggedIn: false, past: 0, myRatings: {}, reservations: [], loans: [], waitlist: [] });
-  if (state.catalog) delete state.catalog.user;
-  Object.assign(USER, { name: '', email: '' });
-}
-
-async function refresh() {
-  if (!DB_ON) return;
-  const mine = ++refreshCount;
-  try {
-    let data;
-    try { data = await rpc('get_data', { p_token: state.token }); }
-    catch (e) {
-      if (e.message !== 'SESSION_EXPIRED') throw e;
-      forgetUser();
-      data = await rpc('get_data', { p_token: null });
-    }
-    if (mine !== refreshCount) return;
-    state.catalog = { spaces: data.spaces, books: data.books, user: data.user && { name: data.user.name, email: data.user.email } };
-    useCatalog(state.catalog);
-    if (data.user) {
-      Object.assign(state, { loggedIn: true, settings: data.user.settings, reservations: data.reservations,
-        past: data.past, loans: data.loans, waitlist: data.waitlist, myRatings: data.myRatings });
-    }
-    state.syncedAt = clock();
-    dbDown = false;
-    save();
-  } catch (e) {
-    console.warn(e);
-    dbDown = true;
-  }
-}
-
-// Change something on the server, then read the new data back
-async function write(name, args) {
-  const result = await rpc(name, { p_token: state.token, ...args });
-  await refresh();
-  return result;
-}
-
-// Shows what went wrong with a database request
-function failed(e) {
-  if (e.message === 'SESSION_EXPIRED') { forgetUser(); save(); render(); sessionExpired(); return; }
-  render();
-  toast(e instanceof TypeError ? 'No internet. Check your connection and try again.' : esc(e.message));
-}
-
-// Background refresh when a screen opens, so other people's bookings appear
-async function refreshScreen() {
-  const from = location.hash;
-  await refresh();
-  if (location.hash !== from || ui.busy || !dialogEl.hidden) return;
-  // on Books only redraw the list, so typing in the search box is not interrupted
-  const results = route().name === 'books' && document.getElementById('results');
-  if (results && !dbDown) results.innerHTML = bookResults();
-  else render();
-}
 
 // ---------------------------------------------------------------- Helpers
 const space = id => SPACES.find(s => s.id === id);
@@ -124,7 +47,7 @@ const freeCopies = b => b.free - (state.loans.some(l => l.book === b.id && l.fre
 function isTaken(s, day, time) {
   if (state.reservations.some(r => r.space === s.id && r.day === day &&
       time >= r.start && time < end(r.start, r.hours))) return true;
-  if (day !== 'Today') return (s.takenTomorrow || []).includes(time);
+  if (day !== 'Today') return false;
   if (demo.allTaken && time < '14:00') return true;
   return s.taken.includes(time);
 }
@@ -228,7 +151,7 @@ const screens = {
       : demo.allTaken ? button(`Reserve ${next.time}`, 'quick') : button('Quick Reserve', 'quick');
     const hour = new Date().getHours();
     const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-    let html = header('Home') + (offline() ? offlineBanner() : '') + `<p class="muted">${greeting}${USER.name ? ', ' + esc(USER.name.split(' ')[0]) : ''}</p>
+    let html = header('Home') + (offline() ? offlineBanner() : '') + `<p class="muted">${greeting}, ${USER.name.split(' ')[0]}</p>
       ${offline() ? button('Reserving needs internet', 'none', 'primary', 'disabled') : quick}<h2>Free now</h2>`;
     if (loading) return html + loader('Checking live availability…');
     if (failed) return html + errorBlock("Couldn't load live availability");
@@ -434,14 +357,14 @@ const screens = {
           <h3>${s.name} · ${place(s)}</h3><p class="caption">${r.day}, ${range(r.start, r.hours)}</p></div></div>` +
         button('Cancel', 'ask-cancel', 'danger-text', `data-id="${r.id}" aria-label="Cancel ${s.name}"`);
     }).join('') : emptyBlock('search_off', 'No upcoming reservations', 'Reserve a study space from the Floor Map.', button('Open Floor Map', 'nav', 'secondary', 'data-to="map"'));
-    return html + '<h3>Past</h3><p class="caption" style="color:var(--text)">${DB_ON ? state.past : 2} past reservations</p>';
+    return html + '<h3>Past</h3><p class="caption" style="color:var(--text)">2 past reservations</p>';
   },
 
   // S-11 Account
   account() {
     if (!state.loggedIn) return header('Account') + loggedOutCard();
     return header('Account') +
-      `<div class="card"><h3>${esc(USER.name)}</h3><p class="caption" style="margin-top:8px">${esc(USER.email)}</p></div>` +
+      `<div class="card"><h3>${USER.name}</h3><p class="caption" style="margin-top:8px">${USER.email}</p></div>` +
       button('Settings', 'nav', 'text', 'data-to="settings"') + button('Help & Contact', 'nav', 'text', 'data-to="help"') +
       button('Log out', 'ask-logout', 'danger-text');
   },
@@ -461,21 +384,7 @@ const screens = {
           ${err.password ? message(err.password) : '<span class="caption">At least 8 characters.</span>'}</label>
         ${ui.busy ? busyButton('Logging in') : '<button class="btn primary" type="submit">Log In</button>'}
       </form>` +
-      button('Forgot password?', 'later', 'text') +
-      (DB_ON ? button('New here? Create account', 'nav', 'text', 'data-to="signup"') : button('New here? Create account', 'later', 'text'));
-  },
-
-  // Create account (only with a database)
-  signup() {
-    return header('Create Account', true) +
-      `<form id="signup" novalidate style="display:flex;flex-direction:column;gap:16px">
-        <label class="field">Full name<input name="name" autocomplete="name" maxlength="60" value="${esc(ui.name)}"></label>
-        <label class="field">University email<input name="email" type="email" autocomplete="username" value="${esc(ui.email)}" placeholder="f240546@cfd.nu.edu.pk"></label>
-        <label class="field">Password<input name="password" type="password" autocomplete="new-password" value="${esc(ui.password)}">
-          <span class="caption">At least 8 characters.</span></label>
-        ${ui.signupError ? banner('error', 'error', esc(ui.signupError)) : ''}
-        ${ui.busy ? busyButton('Creating account') : '<button class="btn primary" type="submit">Create account</button>'}
-      </form>`;
+      button('Forgot password?', 'later', 'text') + button('New here? Create account', 'later', 'text');
   },
 
   // S-13 Settings
@@ -535,13 +444,8 @@ function render() {
   let { name, id } = route();
   if (!screens[name]) name = 'home';
   const scroll = screenEl.scrollTop;
-  const needsData = !['welcome', 'login', 'signup', 'account', 'settings', 'help'].includes(name);
-  const noData = DB_ON && !state.catalog;      // nothing has arrived from the database yet
-  const title = () => header(TABS.find(t => t[0] === TAB_OF[name])[1]);
-  if (needsData && (demo.serverError || (dbDown && !offline()))) {
-    screenEl.innerHTML = title() + serverError();
-  } else if (needsData && noData) {
-    screenEl.innerHTML = title() + loader('Connecting to the library...');
+  if (demo.serverError && !['welcome', 'login', 'account', 'settings', 'help'].includes(name)) {
+    screenEl.innerHTML = header(TABS.find(t => t[0] === TAB_OF[name])[1]) + serverError();
   } else {
     screenEl.innerHTML = screens[name](id);
     // Home places the offline banner itself; other screens get it under the title
@@ -562,11 +466,7 @@ function toast(text, undo) {
   toastShownAt = Date.now();
   toastEl.innerHTML = `<span>${text}</span>${undo ? '<button type="button">Undo</button>' : ''}`;
   toastEl.hidden = false;
-  if (undo) toastEl.querySelector('button').onclick = async () => {
-    toastEl.hidden = true;
-    try { await undo(); } catch (e) { failed(e); return; }
-    save(); render();
-  };
+  if (undo) toastEl.querySelector('button').onclick = () => { toastEl.hidden = true; undo(); save(); render(); };
   toastTimer = setTimeout(() => { toastEl.hidden = true; }, undo ? 6000 : 3000);
 }
 
@@ -585,42 +485,33 @@ function confirmDialog({ title, text, keep, confirm, onConfirm, style = 'danger'
   keepBtn.focus();
 }
 
-// Runs an action while the button shows a spinner. "send" is the database call
-// (skipped on mock data), "done" updates the screen, "onError" is optional.
-function request(done, send, onError = failed) {
+// Runs an action after a short delay and shows the button spinner meanwhile
+function request(done) {
   if (offline() || demo.netError) { toast('No internet. Check your connection and try again.'); return; }
   ui.busy = true;
   render();
   const from = location.hash;
-  setTimeout(async () => {
-    let result;
-    try { if (DB_ON && send) result = await send(); }
-    catch (e) { ui.busy = false; onError(e); return; }
+  setTimeout(() => {
     ui.busy = false;
-    if (location.hash !== from) { render(); return; }   // user left the screen
-    done(result);
+    if (location.hash !== from) { render(); return; }   // user left the screen: do nothing
+    done();
     save();
-  }, DB_ON ? 0 : 700);
-}
-
-function sessionExpired() {
-  const from = location.hash.replace('#/', '');
-  const id = route().name === 'reserve' ? route().id : null;
-  confirmDialog({
-    icon: 'lock', title: "You've been logged out",
-    text: `For your security, please log in again to finish ${id && space(id) ? 'reserving ' + space(id).name : 'what you were doing'}.`,
-    keep: 'Cancel', confirm: 'Log In', style: 'primary',
-    onConfirm: () => { ui.after = from; go('login'); },
-  });
+  }, 700);
 }
 
 // Reserving, borrowing and joining need a signed-in user
 function needLogin() {
-  if (demo.expired) {                      // pretend the server ended the session
+  if (demo.expired) {                      // the server ended the session
     setDemo('expired', false);
-    if (DB_ON) forgetUser(); else state.loggedIn = false;
-    save();
-    sessionExpired();
+    state.loggedIn = false; save();
+    const from = location.hash.replace('#/', '');
+    const id = route().name === 'reserve' ? route().id : null;
+    confirmDialog({
+      icon: 'lock', title: "You've been logged out",
+      text: `For your security, please log in again to finish ${id ? 'reserving ' + space(id).name : 'what you were doing'}.`,
+      keep: 'Cancel', confirm: 'Log In', style: 'primary',
+      onConfirm: () => { ui.after = from; go('login'); },
+    });
     return true;
   }
   if (state.loggedIn) return false;
@@ -634,31 +525,13 @@ function setDemo(key, value) {
   document.querySelector(`[data-demo="${key}"]`).checked = value;
 }
 
-function makeReservation(spaceId, time, day, newId) {
-  const id = newId || Date.now();
-  if (!DB_ON) state.reservations.push({ id, space: spaceId, day, start: time, hours: 1 });
+function makeReservation(spaceId, time, day) {
+  const r = { id: Date.now(), space: spaceId, day, start: time, hours: 1 };
+  state.reservations.push(r);
   ui.slot = ui.selected = null;
   ui.slotError = ui.quickError = '';
   ui.quickSkip = [];
-  go('confirmed/' + id);
-}
-
-const reserveOnServer = (spaceId, time, day, hours = 1) =>
-  write('reserve_space', { p_space: spaceId, p_day: day, p_hour: parseInt(time, 10), p_hours: hours });
-
-// Someone else booked the slot first
-function slotWasTaken(s, time) {
-  if (!s.taken.includes(time) && ui.day === 'Today') s.taken.push(time);
-  const others = SLOTS.filter(t => t > time && !isTaken(s, ui.day, t)).slice(0, 2);
-  ui.slotError = `Sorry, ${time}–${end(time)} was just taken. ` + (others.length
-    ? `Pick another time: ${others.join(' or ')} ${others.length > 1 ? 'are' : 'is'} free.` : 'Try another space.');
-  ui.slot = null;
-  render();
-}
-function quickWasTaken(next) {
-  ui.quickSkip.push(next.space.id);
-  ui.quickError = `${next.space.name} was just taken. Here is the next free space.`;
-  render();
+  go('confirmed/' + r.id);
 }
 
 // Rate a book (S-15): the Submit button stays disabled until a star is chosen
@@ -677,12 +550,9 @@ function rateDialog(id) {
       stars = Number(b.dataset.star); draw(); dialogEl.querySelector(`[data-star="${stars}"]`).focus();
     });
     dialogEl.querySelector('#cancel-rating').onclick = close;
-    dialogEl.querySelector('#submit-rating').onclick = async () => {
+    dialogEl.querySelector('#submit-rating').onclick = () => {
       if (offline()) { close(); toast('No internet. Check your connection and try again.'); return; }
-      close();
-      try { if (DB_ON) await write('rate_book', { p_book: id, p_stars: stars }); else state.myRatings[id] = stars; }
-      catch (e) { failed(e); return; }
-      save(); render(); toast('Thanks, your rating is saved.');
+      state.myRatings[id] = stars; save(); close(); render(); toast('Thanks, your rating is saved.');
     };
   };
   dialogEl.hidden = false;
@@ -696,7 +566,7 @@ function rateDialog(id) {
 const actions = {
   nav: el => go(el.dataset.to),
   back,
-  retry: () => { setDemo('netError', false); setDemo('serverError', false); dbDown = false; startLoading(); render(); refreshScreen(); },
+  retry: () => { setDemo('netError', false); setDemo('serverError', false); startLoading(); render(); },
   view: el => { ui.view = el.dataset.id; render(); },
   floor: () => { ui.floor = ui.floor === 1 ? 2 : 1; ui.selected = null; render(); },
   day: () => { ui.day = ui.day === 'Today' ? 'Tomorrow' : 'Today'; ui.selected = ui.slot = null; render(); },
@@ -714,15 +584,16 @@ const actions = {
   reserve: el => {
     if (needLogin()) return;
     const s = space(el.dataset.id);
-    const time = ui.slot, day = ui.day;
-    request(newId => {
-      if (demo.slotTaken) { setDemo('slotTaken', false); slotWasTaken(s, time); }
-      else makeReservation(s.id, time, day, newId);
-    }, () => demo.slotTaken ? null : reserveOnServer(s.id, time, day),
-    async e => {
-      if (e.message !== 'SLOT_TAKEN') return failed(e);
-      await refresh();
-      slotWasTaken(space(s.id), time);
+    const time = ui.slot;
+    request(() => {
+      if (demo.slotTaken) {                        // someone else booked it first
+        setDemo('slotTaken', false);
+        s.taken.push(time);
+        const others = SLOTS.filter(t => t > time && !isTaken(s, ui.day, t)).slice(0, 2);
+        ui.slotError = `Sorry, ${time}–${end(time)} was just taken. Pick another time: ${others.join(' or ')} ${others.length > 1 ? 'are' : 'is'} free.`;
+        ui.slot = null;
+        render();
+      } else makeReservation(s.id, time, ui.day);
     });
   },
 
@@ -731,14 +602,13 @@ const actions = {
     if (needLogin()) return;
     const next = nextFree(ui.quickSkip);
     if (hoursBooked('Today') >= DAILY_LIMIT) { toast(`You already have ${DAILY_LIMIT} hours booked today.`); return; }
-    request(newId => {
-      if (demo.slotTaken) { setDemo('slotTaken', false); quickWasTaken(next); }
-      else makeReservation(next.space.id, next.time, 'Today', newId);
-    }, () => demo.slotTaken ? null : reserveOnServer(next.space.id, next.time, 'Today'),
-    async e => {
-      if (e.message !== 'SLOT_TAKEN') return failed(e);
-      await refresh();
-      quickWasTaken(next);
+    request(() => {
+      if (demo.slotTaken) {
+        setDemo('slotTaken', false);
+        ui.quickSkip.push(next.space.id);
+        ui.quickError = `${next.space.name} was just taken. Here is the next free space.`;
+        render();
+      } else makeReservation(next.space.id, next.time, 'Today');
     });
   },
 
@@ -748,16 +618,12 @@ const actions = {
       title: 'Cancel this reservation?',
       text: `${space(r.space).name} at ${r.start}–${end(r.start, r.hours)} will be freed for others`,
       keep: 'Keep it', confirm: 'Cancel Reservation',
-      onConfirm: async () => {
+      onConfirm: () => {
         const index = state.reservations.indexOf(r);
-        try {
-          if (DB_ON) await write('cancel_reservation', { p_id: r.id });
-          else state.reservations.splice(index, 1);
-        } catch (e) { return failed(e); }
+        state.reservations.splice(index, 1);
         save();
         go('reservations');
-        toast('Reservation cancelled', () => DB_ON ? reserveOnServer(r.space, r.start, r.day, r.hours)
-          : state.reservations.splice(index, 0, r));
+        toast('Reservation cancelled', () => state.reservations.splice(index, 0, r));
       },
     });
   },
@@ -769,53 +635,36 @@ const actions = {
     if (needLogin()) return;
     const id = el.dataset.id;
     request(() => {
-      if (!DB_ON) state.loans.push({ book: id, due: daysFromNow(14).toISOString(), fresh: true });
+      state.loans.push({ book: id, due: daysFromNow(14).toISOString(), fresh: true });
       render();
       toast(`Borrowed. Due ${shortDate(daysFromNow(14))}.`);
-    }, () => write('borrow_book', { p_book: id }));
+    });
   },
   join: el => {
     if (needLogin()) return;
     const id = el.dataset.id;
-    request(() => {
-      if (!DB_ON) state.waitlist.push({ book: id, position: 2 });
-      go('waitlist/' + id);
-    }, () => write('join_waitlist', { p_book: id }));
+    request(() => { state.waitlist.push({ book: id, position: 2 }); go('waitlist/' + id); });
   },
-  leave: async el => {
-    const id = el.dataset.id;
-    const entry = state.waitlist.find(w => w.book === id);
-    try {
-      if (DB_ON) await write('leave_waitlist', { p_book: id });
-      else state.waitlist.splice(state.waitlist.indexOf(entry), 1);
-    } catch (e) { return failed(e); }
+  leave: el => {
+    const entry = state.waitlist.find(w => w.book === el.dataset.id);
+    state.waitlist.splice(state.waitlist.indexOf(entry), 1);
     save(); render();
-    toast('You left the waitlist', () => DB_ON ? write('join_waitlist', { p_book: id }) : state.waitlist.push(entry));
+    toast('You left the waitlist', () => state.waitlist.push(entry));
   },
   'notify-on': () => {
     if (demo.denied) { ui.askedNotify = true; render(); toast('Notifications are blocked in your phone settings.'); return; }
-    changeSetting('waitlist', true, 'Waitlist alerts are on');
+    state.settings.waitlist = true; save(); render(); toast('Waitlist alerts are on');
   },
 
   'ask-logout': () => confirmDialog({
     title: 'Log out?', text: 'You will need your university email and password to log in again.',
     keep: 'Stay logged in', confirm: 'Log out',
-    onConfirm: async () => {
-      if (DB_ON) {
-        try { await rpc('log_out', { p_token: state.token }); } catch (e) { console.warn(e); }
-        forgetUser();
-        await refresh();
-      } else state.loggedIn = false;
-      save(); render();
-    },
+    onConfirm: () => { state.loggedIn = false; save(); render(); },
   }),
   eye: () => { ui.show = !ui.show; render(); },
   later: () => toast('Not available yet. Please visit the front desk.'),
-  toggle: el => {
-    if (DB_ON && needLogin()) return;
-    changeSetting(el.dataset.id, !state.settings[el.dataset.id], 'Settings saved');
-  },
-  report: () => { if (DB_ON && needLogin()) return; ui.reporting = true; render(); screenEl.querySelector('textarea').focus(); },
+  toggle: el => { state.settings[el.dataset.id] = !state.settings[el.dataset.id]; save(); render(); toast('Settings saved'); },
+  report: () => { ui.reporting = true; render(); screenEl.querySelector('textarea').focus(); },
   none: () => {},
   rate: el => { if (!needLogin()) rateDialog(el.dataset.id); },
   reconnect: () => {
@@ -826,13 +675,6 @@ const actions = {
   'next-slide': () => { if (ui.slide < 2) { ui.slide++; render(); } else actions['finish-welcome'](); },
   'finish-welcome': () => { state.onboarded = true; save(); location.replace('#/home'); },
 };
-
-async function changeSetting(key, on, message) {
-  try { if (DB_ON) await write('save_setting', { p_key: key, p_on: on }); }
-  catch (e) { return failed(e); }
-  state.settings[key] = on;
-  save(); render(); toast(message);
-}
 
 // ---------------------------------------------------------------- Events
 document.getElementById('phone').addEventListener('click', e => {
@@ -847,74 +689,41 @@ screenEl.addEventListener('input', e => {
   }
   if (e.target.name === 'email') ui.email = e.target.value;
   if (e.target.name === 'password') ui.password = e.target.value;
-  if (e.target.name === 'name') ui.name = e.target.value;
 });
 
-// Where to go after logging in or creating an account
-function signedIn() {
-  const target = ui.after || 'home';
-  ui.after = null; ui.password = ''; ui.name = '';
-  location.replace('#/' + target);
-}
-
-// Gets a session token from the database and loads that user's data
-async function startSession(name, args) {
-  state.token = await rpc(name, args);
-  await refresh();
-}
-
-screenEl.addEventListener('submit', async e => {
+screenEl.addEventListener('submit', e => {
   e.preventDefault();
-  if (ui.busy) return;
-
   if (e.target.id === 'report') {
-    const problem = e.target.problem.value.trim();
-    if (problem.length < 10) {
+    if (e.target.problem.value.trim().length < 10) {
       const hint = document.getElementById('report-hint');
       hint.textContent = 'Please describe the problem in at least 10 characters.';
       hint.style.color = 'var(--error)';
       e.target.querySelector('label').classList.add('invalid');
       return;
     }
-    try { if (DB_ON) await write('send_report', { p_problem: problem }); }
-    catch (err) { return failed(err); }
     ui.reporting = false; ui.reportSent = true;
     render();
     toast('Thanks. The library team will check it today.');
     return;
   }
-
-  const email = ui.email.trim().toLowerCase();
-
-  if (e.target.id === 'signup') {
-    ui.signupError = ui.name.trim().length < 2 ? 'Enter your name.'
-      : !/^f\d{6}@cfd\.nu\.edu\.pk$/.test(email) ? 'Enter your university email, f2XXXXX@cfd.nu.edu.pk.'
-      : ui.password.length < 8 ? 'Use a password of at least 8 characters.' : '';
-    if (ui.signupError) { render(); return; }
-    request(signedIn,
-      () => startSession('sign_up', { p_name: ui.name, p_email: email, p_password: ui.password }),
-      err => { ui.signupError = err instanceof TypeError ? 'No internet. Check your connection and try again.' : err.message; render(); });
-    return;
-  }
-
   // Log in validation
+  const email = ui.email.trim().toLowerCase();
   const errors = {};
   if (!/^f\d{6}@cfd\.nu\.edu\.pk$/.test(email)) errors.email = 'Enter your university email, f2XXXXX@cfd.nu.edu.pk.';
   if (ui.password.length < 8) errors.password = 'Enter your password. It has at least 8 characters.';
   ui.loginError = errors;
   if (Object.keys(errors).length) { render(); return; }
   request(() => {
-    if (!DB_ON) {
-      if (email !== USER.email || ui.password !== USER.password) {
-        ui.loginError = { password: 'Email or password is wrong. Try again or contact the library.' };
-        render();
-        return;
-      }
-      state.loggedIn = true;
+    if (email !== USER.email || ui.password !== USER.password) {
+      ui.loginError = { password: 'Email or password is wrong. Try again or contact the library.' };
+      render();
+      return;
     }
-    signedIn();
-  }, () => startSession('log_in', { p_email: email, p_password: ui.password }),
-  err => { ui.loginError = { password: err instanceof TypeError ? 'No internet. Check your connection and try again.' : esc(err.message) }; render(); });
+    state.loggedIn = true;
+    const target = ui.after || 'home';
+    ui.after = null; ui.password = '';
+    location.replace('#/' + target);
+  });
 });
 
 window.addEventListener('hashchange', () => {
@@ -924,12 +733,11 @@ window.addEventListener('hashchange', () => {
   if (Date.now() - toastShownAt > 200) toastEl.hidden = true;
   dialogEl.hidden = true;
   screenEl.inert = tabsEl.inert = false;
-  ui.busy = false; ui.loginError = {}; ui.signupError = ''; ui.reporting = false; ui.reportSent = false;
+  ui.busy = false; ui.loginError = {}; ui.reporting = false; ui.reportSent = false;
   if (['books', 'map', 'library', 'reservations'].includes(route().name)) startLoading();
   screenEl.scrollTop = 0;
   render();
   screenEl.scrollTop = 0;
-  if (DB_ON && !['welcome', 'login', 'signup', 'help'].includes(route().name)) refreshScreen();
 });
 
 document.getElementById('demo').addEventListener('change', e => {
@@ -938,16 +746,14 @@ document.getElementById('demo').addEventListener('change', e => {
   render();
 });
 document.getElementById('reset').onclick = () => {
-  // with a database this clears only this browser; run "select reset_demo();" for the data
   try { localStorage.removeItem(STORE); } catch (e) { /* ignore */ }
   location.hash = '/home';
   location.reload();
 };
 
-window.addEventListener('online', () => { render(); refreshScreen(); });
+window.addEventListener('online', () => render());
 window.addEventListener('offline', () => render());
-if (!DB_ON && !offline()) { state.syncedAt = clock(); save(); }
+if (!offline()) { state.syncedAt = clock(); save(); }
 
 if (!state.onboarded) location.replace('#/welcome');
 render();
-if (DB_ON) refreshScreen();

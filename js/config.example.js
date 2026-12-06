@@ -1,3 +1,0 @@
-// Copy to js/config.js and fill in. Leave empty for mock data.
-const SUPABASE_URL = '';   // https://xxxx.supabase.co
-const SUPABASE_KEY = '';   // sb_publishable_...
